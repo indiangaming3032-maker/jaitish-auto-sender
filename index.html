@@ -1,0 +1,204 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAITISH AUTO SENDER</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+ background:#080611;
+ color:white;
+ font-family:Arial,sans-serif;
+ padding:20px;
+}
+header{
+ text-align:center;
+ padding:25px 10px;
+}
+header h1{
+ color:#ed65ff;
+ font-size:30px;
+ text-shadow:0 0 15px #d000ff;
+}
+header p{color:#aaa;margin-top:10px}
+.container{
+ max-width:650px;
+ margin:20px auto;
+}
+.card{
+ background:#151020;
+ border:1px solid #7135a5;
+ border-radius:16px;
+ padding:22px;
+ margin-bottom:20px;
+ box-shadow:0 0 18px #7900aa22;
+}
+h2{color:#e68aff;margin-bottom:18px}
+label{
+ display:block;
+ margin:14px 0 7px;
+ color:#ddd;
+}
+input,select,textarea{
+ width:100%;
+ padding:13px;
+ border-radius:9px;
+ border:1px solid #75419b;
+ background:#090712;
+ color:white;
+ font-size:15px;
+}
+textarea{min-height:110px;resize:vertical}
+button{
+ width:100%;
+ padding:14px;
+ border:0;
+ border-radius:9px;
+ background:linear-gradient(90deg,#a000ff,#ed35bd);
+ color:white;
+ font-size:16px;
+ font-weight:bold;
+ cursor:pointer;
+ margin-top:18px;
+}
+.status{
+ color:#aaa;
+ font-size:13px;
+ margin-top:12px;
+ text-align:center;
+}
+.item{
+ background:#21162e;
+ padding:14px;
+ border-radius:10px;
+ margin-top:12px;
+ border-left:3px solid #db48ff;
+ overflow-wrap:anywhere;
+}
+.item small{color:#aaa}
+footer{text-align:center;color:#777;padding:20px}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🚀 JAITISH AUTO SENDER</h1>
+<p>One Dashboard • Multiple Platforms</p>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h2>📨 Create Message Schedule</h2>
+
+<label>Select Platform</label>
+<select id="platform">
+<option value="WhatsApp">WhatsApp</option>
+<option value="Instagram">Instagram</option>
+<option value="Telegram">Telegram</option>
+</select>
+
+<label>Recipient Name</label>
+<input id="recipient" placeholder="Enter recipient name">
+
+<label>Recipient ID / Username</label>
+<input id="username" placeholder="Enter username or approved contact ID">
+
+<label>Your Message</label>
+<textarea id="message" placeholder="Write your message..."></textarea>
+
+<label>Schedule Date</label>
+<input type="date" id="date">
+
+<label>Schedule Time</label>
+<input type="time" id="time">
+
+<button onclick="scheduleMessage()">SAVE SCHEDULE</button>
+
+<p class="status" id="status">
+Schedules are saved in this browser only.
+</p>
+</div>
+
+<div class="card">
+<h2>📋 Scheduled Messages</h2>
+<div id="scheduleList">
+<p class="status">No schedules yet.</p>
+</div>
+</div>
+
+</div>
+
+<footer>
+JAITISH AUTO SENDER © 2026
+</footer>
+
+<script>
+let schedules = [];
+
+function scheduleMessage(){
+ const platform=document.getElementById("platform").value;
+ const recipient=document.getElementById("recipient").value.trim();
+ const username=document.getElementById("username").value.trim();
+ const message=document.getElementById("message").value.trim();
+ const date=document.getElementById("date").value;
+ const time=document.getElementById("time").value;
+
+ if(!recipient || !username || !message || !date || !time){
+  alert("Please fill all fields!");
+  return;
+ }
+
+ const scheduledAt=new Date(date+"T"+time);
+
+ if(isNaN(scheduledAt.getTime()) || scheduledAt<=new Date()){
+  alert("Please select a future date and time!");
+  return;
+ }
+
+ schedules.push({
+  platform,recipient,username,message,date,time
+ });
+
+ renderSchedules();
+
+ document.getElementById("status").textContent=
+ "Schedule saved in this browser. Automatic sending is not connected yet.";
+
+ document.getElementById("recipient").value="";
+ document.getElementById("username").value="";
+ document.getElementById("message").value="";
+}
+
+function renderSchedules(){
+ const list=document.getElementById("scheduleList");
+ list.innerHTML="";
+
+ schedules.forEach((item,index)=>{
+  const div=document.createElement("div");
+  div.className="item";
+
+  const title=document.createElement("strong");
+  title.textContent=item.platform+" → "+item.recipient;
+
+  const details=document.createElement("p");
+  details.textContent=item.username;
+
+  const msg=document.createElement("p");
+  msg.textContent=item.message;
+
+  const date=document.createElement("small");
+  date.textContent=item.date+" at "+item.time;
+
+  div.append(title,details,msg,date);
+  list.appendChild(div);
+ });
+}
+</script>
+
+</body>
+</html>
