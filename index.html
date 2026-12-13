@@ -9,81 +9,57 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{
- background:#080611;
- color:white;
- font-family:Arial,sans-serif;
- padding:20px;
+ background:#080611;color:white;
+ font-family:Arial,sans-serif;padding:20px;
 }
 header{text-align:center;padding:25px 10px}
 header h1{
- color:#ed65ff;
- font-size:30px;
+ color:#ed65ff;font-size:30px;
  text-shadow:0 0 15px #d000ff;
 }
 header p{color:#aaa;margin-top:10px}
 .container{max-width:650px;margin:20px auto}
 .card{
- background:#151020;
- border:1px solid #7135a5;
- border-radius:16px;
- padding:22px;
- margin-bottom:20px;
+ background:#151020;border:1px solid #7135a5;
+ border-radius:16px;padding:22px;margin-bottom:20px;
  box-shadow:0 0 18px #7900aa22;
 }
 h2{color:#e68aff;margin-bottom:18px}
 label{display:block;margin:14px 0 7px;color:#ddd}
 input,select,textarea{
- width:100%;
- padding:13px;
- border-radius:9px;
- border:1px solid #75419b;
- background:#090712;
- color:white;
- font-size:15px;
+ width:100%;padding:13px;border-radius:9px;
+ border:1px solid #75419b;background:#090712;
+ color:white;font-size:15px;
 }
 textarea{min-height:110px;resize:vertical}
 button{
- width:100%;
- padding:14px;
- border:0;
- border-radius:9px;
+ width:100%;padding:14px;border:0;border-radius:9px;
  background:linear-gradient(90deg,#a000ff,#ed35bd);
- color:white;
- font-size:16px;
- font-weight:bold;
- cursor:pointer;
- margin-top:18px;
+ color:white;font-size:16px;font-weight:bold;
+ cursor:pointer;margin-top:18px;
 }
 button:disabled{opacity:.5;cursor:not-allowed}
 .status{
- color:#aaa;
- font-size:13px;
- margin-top:12px;
+ color:#aaa;font-size:13px;margin-top:12px;
  text-align:center;
 }
 .item{
- background:#21162e;
- padding:14px;
- border-radius:10px;
- margin-top:12px;
- border-left:3px solid #db48ff;
+ background:#21162e;padding:14px;border-radius:10px;
+ margin-top:12px;border-left:3px solid #db48ff;
  overflow-wrap:anywhere;
 }
 .item small{color:#aaa}
+.item p{margin-top:7px;line-height:1.5}
 .consent{
- display:flex;
- align-items:flex-start;
- gap:10px;
- margin-top:17px;
- color:#ddd;
- font-size:13px;
- line-height:1.5;
+ display:flex;align-items:flex-start;gap:10px;
+ margin-top:17px;color:#ddd;font-size:13px;line-height:1.5;
 }
 .consent input{
- width:18px;
- height:18px;
- margin-top:2px;
- flex-shrink:0;
+ width:18px;height:18px;margin-top:2px;flex-shrink:0;
+}
+.refresh{
+ background:#29203a;border:1px solid #75419b;
+ margin-top:10px;
 }
 footer{text-align:center;color:#777;padding:20px}
 </style>
@@ -139,9 +115,16 @@ Connecting to JAITISH AUTO SENDER...
 
 <div class="card">
 <h2>📋 Recently Scheduled Messages</h2>
+
+<p class="status" id="loadStatus">Loading cloud schedules...</p>
+
 <div id="scheduleList">
-<p class="status">No schedules yet.</p>
+<p class="status">Please wait...</p>
 </div>
+
+<button class="refresh" id="refreshButton" onclick="loadSchedules()">
+↻ REFRESH SCHEDULES
+</button>
 </div>
 
 </div>
@@ -153,8 +136,6 @@ JAITISH AUTO SENDER © 2026
 <script>
 const API_URL =
 "https://misty-cake-f943jaitish-auto-sender.indiangaming3032.workers.dev";
-
-let schedules = [];
 
 async function checkBackend(){
  const status=document.getElementById("status");
@@ -173,6 +154,37 @@ async function checkBackend(){
  }
 }
 
+// Load saved messages from Cloud Database
+async function loadSchedules(){
+
+ const list=document.getElementById("scheduleList");
+ const loadStatus=document.getElementById("loadStatus");
+ const refreshButton=document.getElementById("refreshButton");
+
+ refreshButton.disabled=true;
+ loadStatus.textContent="Loading schedules from cloud...";
+
+ try{
+  const response=await fetch(API_URL+"/api/schedules");
+  const data=await response.json();
+
+  if(!response.ok || !data.success){
+   throw new Error(data.message || "Could not load schedules.");
+  }
+
+  renderSchedules(data.schedules || []);
+  loadStatus.textContent=
+   "✅ "+data.schedules.length+" schedule(s) loaded from Cloud Database.";
+
+ }catch(error){
+  loadStatus.textContent="❌ "+error.message;
+  list.innerHTML="";
+ }finally{
+  refreshButton.disabled=false;
+ }
+}
+
+// Save new scheduled message
 async function scheduleMessage(){
 
  const button=document.getElementById("saveButton");
@@ -210,9 +222,7 @@ async function scheduleMessage(){
 
   const response=await fetch(API_URL+"/api/schedule",{
    method:"POST",
-   headers:{
-    "Content-Type":"application/json"
-   },
+   headers:{"Content-Type":"application/json"},
    body:JSON.stringify({
     platform:platform,
     recipient_name:recipient,
@@ -229,25 +239,14 @@ async function scheduleMessage(){
    throw new Error(data.message || "Schedule could not be saved.");
   }
 
-  schedules.unshift({
-   id:data.id,
-   platform,
-   recipient,
-   username,
-   message,
-   date,
-   time,
-   status:"Saved in Cloud Database"
-  });
-
-  renderSchedules();
-
   status.textContent="✅ Schedule saved in Cloud Database!";
 
   document.getElementById("recipient").value="";
   document.getElementById("username").value="";
   document.getElementById("message").value="";
   document.getElementById("consent").checked=false;
+
+  await loadSchedules();
 
  }catch(error){
   status.textContent="❌ "+error.message;
@@ -258,7 +257,8 @@ async function scheduleMessage(){
  }
 }
 
-function renderSchedules(){
+// Safely display database records
+function renderSchedules(schedules){
 
  const list=document.getElementById("scheduleList");
  list.innerHTML="";
@@ -274,27 +274,33 @@ function renderSchedules(){
   div.className="item";
 
   const title=document.createElement("strong");
-  title.textContent=item.platform+" → "+item.recipient;
+  title.textContent=item.platform+" → "+item.recipient_name;
 
-  const details=document.createElement("p");
-  details.textContent=item.username;
+  const username=document.createElement("p");
+  username.textContent="Recipient ID: "+item.recipient_id;
 
   const msg=document.createElement("p");
-  msg.textContent=item.message;
+  msg.textContent="Message: "+item.message;
 
   const date=document.createElement("small");
-  date.textContent=item.date+" at "+item.time;
+  date.textContent="Scheduled: "+new Date(item.scheduled_at)
+   .toLocaleString("en-IN",{timeZone:"Asia/Kolkata"});
+
+  const id=document.createElement("p");
+  id.textContent="Schedule ID: "+item.id;
 
   const state=document.createElement("p");
-  state.textContent="Status: "+item.status;
+  state.textContent="Status: "+item.status.toUpperCase();
 
-  div.append(title,details,msg,date,state);
+  div.append(title,username,msg,date,id,state);
   list.appendChild(div);
 
  });
 }
 
+// Start dashboard
 checkBackend();
+loadSchedules();
 </script>
 
 </body>
