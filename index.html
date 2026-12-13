@@ -14,20 +14,14 @@ body{
  font-family:Arial,sans-serif;
  padding:20px;
 }
-header{
- text-align:center;
- padding:25px 10px;
-}
+header{text-align:center;padding:25px 10px}
 header h1{
  color:#ed65ff;
  font-size:30px;
  text-shadow:0 0 15px #d000ff;
 }
 header p{color:#aaa;margin-top:10px}
-.container{
- max-width:650px;
- margin:20px auto;
-}
+.container{max-width:650px;margin:20px auto}
 .card{
  background:#151020;
  border:1px solid #7135a5;
@@ -37,11 +31,7 @@ header p{color:#aaa;margin-top:10px}
  box-shadow:0 0 18px #7900aa22;
 }
 h2{color:#e68aff;margin-bottom:18px}
-label{
- display:block;
- margin:14px 0 7px;
- color:#ddd;
-}
+label{display:block;margin:14px 0 7px;color:#ddd}
 input,select,textarea{
  width:100%;
  padding:13px;
@@ -64,6 +54,7 @@ button{
  cursor:pointer;
  margin-top:18px;
 }
+button:disabled{opacity:.5;cursor:not-allowed}
 .status{
  color:#aaa;
  font-size:13px;
@@ -79,6 +70,21 @@ button{
  overflow-wrap:anywhere;
 }
 .item small{color:#aaa}
+.consent{
+ display:flex;
+ align-items:flex-start;
+ gap:10px;
+ margin-top:17px;
+ color:#ddd;
+ font-size:13px;
+ line-height:1.5;
+}
+.consent input{
+ width:18px;
+ height:18px;
+ margin-top:2px;
+ flex-shrink:0;
+}
 footer{text-align:center;color:#777;padding:20px}
 </style>
 </head>
@@ -117,15 +123,22 @@ footer{text-align:center;color:#777;padding:20px}
 <label>Schedule Time</label>
 <input type="time" id="time">
 
-<button onclick="scheduleMessage()">SAVE SCHEDULE</button>
+<label class="consent">
+<input type="checkbox" id="consent">
+<span>I confirm that the recipient has agreed to receive this message.</span>
+</label>
+
+<button id="saveButton" onclick="scheduleMessage()">
+SAVE SCHEDULE
+</button>
 
 <p class="status" id="status">
-Schedules are saved in this browser only.
+Connecting to JAITISH AUTO SENDER...
 </p>
 </div>
 
 <div class="card">
-<h2>📋 Scheduled Messages</h2>
+<h2>📋 Recently Scheduled Messages</h2>
 <div id="scheduleList">
 <p class="status">No schedules yet.</p>
 </div>
@@ -138,18 +151,48 @@ JAITISH AUTO SENDER © 2026
 </footer>
 
 <script>
+const API_URL =
+"https://misty-cake-f943jaitish-auto-sender.indiangaming3032.workers.dev";
+
 let schedules = [];
 
-function scheduleMessage(){
+async function checkBackend(){
+ const status=document.getElementById("status");
+
+ try{
+  const response=await fetch(API_URL+"/api/health");
+  const data=await response.json();
+
+  if(response.ok && data.success){
+   status.textContent="✅ Cloud Database Connected!";
+  }else{
+   status.textContent="❌ Database connection problem.";
+  }
+ }catch(error){
+  status.textContent="❌ Backend connection failed.";
+ }
+}
+
+async function scheduleMessage(){
+
+ const button=document.getElementById("saveButton");
+ const status=document.getElementById("status");
+
  const platform=document.getElementById("platform").value;
  const recipient=document.getElementById("recipient").value.trim();
  const username=document.getElementById("username").value.trim();
  const message=document.getElementById("message").value.trim();
  const date=document.getElementById("date").value;
  const time=document.getElementById("time").value;
+ const consent=document.getElementById("consent").checked;
 
  if(!recipient || !username || !message || !date || !time){
   alert("Please fill all fields!");
+  return;
+ }
+
+ if(!consent){
+  alert("Please confirm recipient consent first.");
   return;
  }
 
@@ -160,25 +203,73 @@ function scheduleMessage(){
   return;
  }
 
- schedules.push({
-  platform,recipient,username,message,date,time
- });
+ button.disabled=true;
+ button.textContent="SAVING...";
 
- renderSchedules();
+ try{
 
- document.getElementById("status").textContent=
- "Schedule saved in this browser. Automatic sending is not connected yet.";
+  const response=await fetch(API_URL+"/api/schedule",{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json"
+   },
+   body:JSON.stringify({
+    platform:platform,
+    recipient_name:recipient,
+    recipient_id:username,
+    message:message,
+    scheduled_at:scheduledAt.toISOString(),
+    consent_confirmed:true
+   })
+  });
 
- document.getElementById("recipient").value="";
- document.getElementById("username").value="";
- document.getElementById("message").value="";
+  const data=await response.json();
+
+  if(!response.ok || !data.success){
+   throw new Error(data.message || "Schedule could not be saved.");
+  }
+
+  schedules.unshift({
+   id:data.id,
+   platform,
+   recipient,
+   username,
+   message,
+   date,
+   time,
+   status:"Saved in Cloud Database"
+  });
+
+  renderSchedules();
+
+  status.textContent="✅ Schedule saved in Cloud Database!";
+
+  document.getElementById("recipient").value="";
+  document.getElementById("username").value="";
+  document.getElementById("message").value="";
+  document.getElementById("consent").checked=false;
+
+ }catch(error){
+  status.textContent="❌ "+error.message;
+  alert(error.message);
+ }finally{
+  button.disabled=false;
+  button.textContent="SAVE SCHEDULE";
+ }
 }
 
 function renderSchedules(){
+
  const list=document.getElementById("scheduleList");
  list.innerHTML="";
 
- schedules.forEach((item,index)=>{
+ if(schedules.length===0){
+  list.innerHTML='<p class="status">No schedules yet.</p>';
+  return;
+ }
+
+ schedules.forEach(item=>{
+
   const div=document.createElement("div");
   div.className="item";
 
@@ -194,10 +285,16 @@ function renderSchedules(){
   const date=document.createElement("small");
   date.textContent=item.date+" at "+item.time;
 
-  div.append(title,details,msg,date);
+  const state=document.createElement("p");
+  state.textContent="Status: "+item.status;
+
+  div.append(title,details,msg,date,state);
   list.appendChild(div);
+
  });
 }
+
+checkBackend();
 </script>
 
 </body>
